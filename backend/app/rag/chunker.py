@@ -208,7 +208,32 @@ def chunk_code(
         try:
             chunks = _chunk_semantic(content, parser, max_tokens)
             if chunks:
-                return chunks
+                return _split_oversized(chunks, max_tokens)
         except Exception:  # pragma: no cover - defensive
             logger.warning("semantic chunking failed for language=%s; using line fallback", language)
-    return _chunk_by_lines(content, max_tokens=max_tokens, overlap_lines=overlap_lines)
+    return _split_oversized(
+        _chunk_by_lines(content, max_tokens=max_tokens, overlap_lines=overlap_lines), max_tokens
+    )
+
+
+def _split_oversized(chunks: list[Chunk], max_tokens: int) -> list[Chunk]:
+    """Both strategies split on line boundaries, so one huge line (minified JS,
+    inline data blobs) survives as a single chunk that can blow past the
+    embedding model's input limit. Hard-split those by characters; pieces keep
+    the original line span."""
+    out: list[Chunk] = []
+    width = max_tokens * 4  # ~4 chars/token; dense text still lands far under 8k
+    for c in chunks:
+        if c.token_count <= max_tokens:
+            out.append(c)
+            continue
+        for i in range(0, len(c.content), width):
+            piece = c.content[i : i + width]
+            out.append(Chunk(
+                content=piece,
+                start_line=c.start_line,
+                end_line=c.end_line,
+                token_count=count_tokens(piece),
+                symbols=extract_symbols(piece.splitlines()),
+            ))
+    return out

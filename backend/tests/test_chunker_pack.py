@@ -61,3 +61,13 @@ def test_single_chunk_when_budget_large(monkeypatch):
     chunks = chunker._pack(source, nodes, max_tokens=100)
     assert len(chunks) == 1
     assert (chunks[0].start_line, chunks[0].end_line) == (1, 2)
+
+
+def test_single_huge_line_is_hard_split():
+    # One 20k-char line can't be split on line boundaries; it must still come
+    # out as pieces small enough to embed, all pointing at line 2.
+    content = "x = 1\n" + "A" * 20000 + "\ny = 2\n"
+    chunks = chunker.chunk_code(content, max_tokens=400)
+    assert all(c.token_count <= 2000 for c in chunks)
+    assert "".join(c.content for c in chunks if c.start_line == c.end_line == 2).count("A") >= 20000 - 1
+    assert len(chunks) > 3
