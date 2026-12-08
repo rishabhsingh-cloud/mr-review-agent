@@ -71,3 +71,11 @@ def test_single_huge_line_is_hard_split():
     assert all(c.token_count <= 2000 for c in chunks)
     assert "".join(c.content for c in chunks if c.start_line == c.end_line == 2).count("A") >= 20000 - 1
     assert len(chunks) > 3
+
+
+def test_blank_files_produce_no_chunks():
+    # A file of only newlines/whitespace used to yield a "" chunk, which the
+    # embeddings API rejects ("input cannot be an empty string").
+    for content in ["\n", "\n\n\n", "   \n\t\n"]:
+        assert chunker.chunk_code(content) == []
+        assert chunker.chunk_code(content, language="python") == []

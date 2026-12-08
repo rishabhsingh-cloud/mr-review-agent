@@ -217,18 +217,24 @@ def chunk_code(
 
 
 def _split_oversized(chunks: list[Chunk], max_tokens: int) -> list[Chunk]:
-    """Both strategies split on line boundaries, so one huge line (minified JS,
+    """Final pass over every chunk: drop blank ones, and hard-split oversized ones.
+
+    Both strategies split on line boundaries, so one huge line (minified JS,
     inline data blobs) survives as a single chunk that can blow past the
     embedding model's input limit. Hard-split those by characters; pieces keep
     the original line span."""
     out: list[Chunk] = []
     width = max_tokens * 4  # ~4 chars/token; dense text still lands far under 8k
     for c in chunks:
+        if not c.content.strip():
+            continue  # blank/whitespace-only: useless for retrieval, and the API rejects ""
         if c.token_count <= max_tokens:
             out.append(c)
             continue
         for i in range(0, len(c.content), width):
             piece = c.content[i : i + width]
+            if not piece.strip():
+                continue
             out.append(Chunk(
                 content=piece,
                 start_line=c.start_line,
