@@ -244,7 +244,7 @@ timeout.
 10. **Tear down** the checkout and language servers. This always happens, on success,
     error or cancellation, and before anything is posted.
 11. **"Not checked" notes.** Collected for the summary: files whose diff was truncated,
-    agents that errored (`correctness on \`path\``), and the tools/index notes above.
+    agents that errored (e.g. ``correctness on `path` ``), and the tools/index notes above.
 12. **Publish** only if the gate says `auto_post` **and** there is at least one finding
     (section 15).
 13. **Persist and record** (one transaction, committed by the worker):
